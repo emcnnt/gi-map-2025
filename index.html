@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carte des lieux — Genève internationale 2025</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background: #f5f4f0; color: #1a1a18; height: 100vh; display: flex; flex-direction: column; }
+
+  header { padding: 14px 20px; background: #ffffff; border-bottom: 1px solid #e0dfd9; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  header h1 { font-size: 15px; font-weight: 500; color: #1a1a18; }
+  header p { font-size: 12px; color: #6b6a65; margin-top: 2px; }
+  .stats { display: flex; gap: 20px; }
+  .stat { text-align: right; }
+  .stat-val { font-size: 18px; font-weight: 500; color: #1a1a18; line-height: 1; }
+  .stat-lbl { font-size: 11px; color: #6b6a65; margin-top: 2px; }
+
+  #map { flex: 1; }
+
+  .legend {
+    position: absolute; bottom: 32px; right: 10px; z-index: 1000;
+    background: rgba(255,255,255,0.95); backdrop-filter: blur(8px);
+    border: 1px solid #dddcd7; border-radius: 10px;
+    padding: 12px 14px; font-size: 12px; color: #4a4945;
+    min-width: 180px; box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+  }
+  .legend-title { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .07em; color: #888780; margin-bottom: 10px; }
+  .legend-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .legend-circle { border-radius: 50%; flex-shrink: 0; }
+
+  .filter-panel {
+    position: absolute; top: 10px; right: 10px; z-index: 1000;
+    background: rgba(255,255,255,0.95); backdrop-filter: blur(8px);
+    border: 1px solid #dddcd7; border-radius: 10px;
+    padding: 12px 14px; font-size: 12px; color: #4a4945;
+    min-width: 180px; box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+  }
+  .filter-title { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .07em; color: #888780; margin-bottom: 10px; }
+  .filter-btn {
+    display: block; width: 100%; text-align: left; padding: 5px 8px; margin-bottom: 4px;
+    background: #f5f4f0; border: 1px solid #e0dfd9;
+    border-radius: 6px; color: #4a4945; cursor: pointer; font-size: 12px;
+    transition: background .15s;
+  }
+  .filter-btn:hover { background: #eae9e4; }
+  .filter-btn.active { background: rgba(24,95,165,0.12); border-color: rgba(24,95,165,0.35); color: #185FA5; font-weight: 500; }
+
+  .leaflet-popup-content-wrapper {
+    background: #ffffff; border: 1px solid #e0dfd9; border-radius: 10px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.12); color: #1a1a18;
+  }
+  .leaflet-popup-tip { background: #ffffff; }
+  .leaflet-popup-content { margin: 12px 14px; }
+  .popup-name { font-size: 13px; font-weight: 500; color: #1a1a18; margin-bottom: 6px; line-height: 1.3; }
+  .popup-count { font-size: 22px; font-weight: 500; color: #185FA5; line-height: 1; }
+  .popup-count-lbl { font-size: 11px; color: #888780; margin-bottom: 8px; }
+  .popup-modalite { font-size: 11px; color: #6b6a65; padding-top: 8px; border-top: 1px solid #e8e7e2; line-height: 1.5; }
+  .popup-modalite span { display: inline-block; background: #f0efe9; border-radius: 4px; padding: 2px 6px; margin-right: 4px; margin-bottom: 3px; }
+  .leaflet-container { background: #f5f4f0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Lieux conférenciers — Genève internationale 2025</h1>
+    <p>Cliquer sur un point pour voir le détail · Taille proportionnelle au nombre de conférences</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="stat-val">120</div><div class="stat-lbl">lieux cartographiés</div></div>
+    <div class="stat"><div class="stat-val">2 021</div><div class="stat-lbl">conférences</div></div>
+  </div>
+</header>
+
+<div id="map"></div>
+
+<div class="filter-panel">
+  <div class="filter-title">Filtrer par volume</div>
+  <button class="filter-btn active" data-min="0" data-label="Tous">Tous les lieux</button>
+  <button class="filter-btn" data-min="10" data-label="≥ 10">Hubs majeurs (≥ 10)</button>
+  <button class="filter-btn" data-min="30" data-label="≥ 30">Hubs centraux (≥ 30)</button>
+  <button class="filter-btn" data-min="100" data-label="≥ 100">Top lieux (≥ 100)</button>
+</div>
+
+<div class="legend">
+  <div class="legend-title">Nombre de conférences</div>
+  <div class="legend-row"><div class="legend-circle" style="width:36px;height:36px;background:rgba(24,95,165,0.75);border:2px solid rgba(24,95,165,1)"></div><span>≥ 100</span></div>
+  <div class="legend-row"><div class="legend-circle" style="width:26px;height:26px;background:rgba(55,138,221,0.65);border:2px solid rgba(55,138,221,0.95)"></div><span>30 – 99</span></div>
+  <div class="legend-row"><div class="legend-circle" style="width:18px;height:18px;background:rgba(133,183,235,0.7);border:2px solid rgba(55,138,221,0.8)"></div><span>10 – 29</span></div>
+  <div class="legend-row"><div class="legend-circle" style="width:10px;height:10px;background:rgba(181,212,244,0.75);border:2px solid rgba(55,138,221,0.6)"></div><span>1 – 9</span></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const lieux = [{"Lieu normalisé":"Palais des Nations","Nombre de conférences":464,"Latitude":46.2266,"Longitude":6.1403,"Répartition par modalité":"Hybride: 35, Présentiel: 429"},{"Lieu normalisé":"Maison de la Paix","Nombre de conférences":117,"Latitude":46.2236,"Longitude":6.139,"Répartition par modalité":"Hybride: 24, Présentiel: 93"},{"Lieu normalisé":"ITU Headquarters","Nombre de conférences":70,"Latitude":46.226,"Longitude":6.141,"Répartition par modalité":"Hybride: 7, Présentiel: 63"},{"Lieu normalisé":"CERN","Nombre de conférences":56,"Latitude":46.233,"Longitude":6.055,"Répartition par modalité":"Présentiel: 56"},{"Lieu normalisé":"WIPO Headquarters","Nombre de conférences":44,"Latitude":46.2278,"Longitude":6.1408,"Répartition par modalité":"Hybride: 33, Présentiel: 11"},{"Lieu normalisé":"WMO Headquarters","Nombre de conférences":34,"Latitude":46.2285,"Longitude":6.146,"Répartition par modalité":"Hybride: 6, Présentiel: 28"},{"Lieu normalisé":"WHO Headquarters","Nombre de conférences":32,"Latitude":46.228,"Longitude":6.143,"Répartition par modalité":"Hybride: 7, Présentiel: 25"},{"Lieu normalisé":"CICG","Nombre de conférences":30,"Latitude":46.2215,"Longitude":6.1375,"Répartition par modalité":"Hybride: 7, Présentiel: 23"},{"Lieu normalisé":"Maison internationale de l'environnement","Nombre de conférences":28,"Latitude":46.223,"Longitude":6.15,"Répartition par modalité":"Hybride: 14, Présentiel: 14"},{"Lieu normalisé":"ILO Headquarters","Nombre de conférences":27,"Latitude":46.2275,"Longitude":6.145,"Répartition par modalité":"Hybride: 6, Présentiel: 21"},{"Lieu normalisé":"Domaine de Penthes","Nombre de conférences":20,"Latitude":46.231,"Longitude":6.137,"Répartition par modalité":"Hybride: 3, Présentiel: 17"},{"Lieu normalisé":"Palais Wilson","Nombre de conférences":16,"Latitude":46.222,"Longitude":6.151,"Répartition par modalité":"Présentiel: 16"},{"Lieu normalisé":"GCSP / Maison de la Paix","Nombre de conférences":11,"Latitude":46.2236,"Longitude":6.139,"Répartition par modalité":"Hybride: 11"},{"Lieu normalisé":"La Pastorale","Nombre de conférences":11,"Latitude":46.2304,"Longitude":6.1423,"Répartition par modalité":"Présentiel: 11"},{"Lieu normalisé":"Maison internationale des associations","Nombre de conférences":9,"Latitude":46.2018,"Longitude":6.1462,"Répartition par modalité":"Présentiel: 9"},{"Lieu normalisé":"Musée international de la Croix-Rouge","Nombre de conférences":9,"Latitude":46.2256,"Longitude":6.1393,"Répartition par modalité":"Présentiel: 9"},{"Lieu normalisé":"UNAIDS Building","Nombre de conférences":9,"Latitude":46.2269,"Longitude":6.1418,"Répartition par modalité":"Présentiel: 9"},{"Lieu normalisé":"Villa Moynier","Nombre de conférences":9,"Latitude":46.2218,"Longitude":6.1541,"Répartition par modalité":"Hybride: 2, Présentiel: 7"},{"Lieu normalisé":"Campus Biotech","Nombre de conférences":8,"Latitude":46.224,"Longitude":6.146,"Répartition par modalité":"Présentiel: 8"},{"Lieu normalisé":"Uni Dufour","Nombre de conférences":8,"Latitude":46.2012,"Longitude":6.1423,"Répartition par modalité":"Présentiel: 8"},{"Lieu normalisé":"EBU Headquarters","Nombre de conférences":7,"Latitude":46.2301,"Longitude":6.117,"Répartition par modalité":"Présentiel: 7"},{"Lieu normalisé":"WTO Headquarters","Nombre de conférences":7,"Latitude":46.226,"Longitude":6.1378,"Répartition par modalité":"Hybride: 3, Présentiel: 4"},{"Lieu normalisé":"Restaurant Vieux-Bois","Nombre de conférences":6,"Latitude":46.1968,"Longitude":6.1544,"Répartition par modalité":"Présentiel: 6"},{"Lieu normalisé":"Uni Mail","Nombre de conférences":6,"Latitude":46.1936,"Longitude":6.1381,"Répartition par modalité":"Hybride: 1, Présentiel: 5"},{"Lieu normalisé":"Caux Palace","Nombre de conférences":5,"Latitude":46.431,"Longitude":6.9804,"Répartition par modalité":"Présentiel: 5"},{"Lieu normalisé":"Varembé Conference Centre","Nombre de conférences":5,"Latitude":46.223,"Longitude":6.1415,"Répartition par modalité":"Hybride: 2, Présentiel: 3"},{"Lieu normalisé":"Villa Barton","Nombre de conférences":4,"Latitude":46.227,"Longitude":6.1452,"Répartition par modalité":"Présentiel: 4"},{"Lieu normalisé":"Villa Rigot","Nombre de conférences":4,"Latitude":46.2245,"Longitude":6.1398,"Répartition par modalité":"Hybride: 4"},{"Lieu normalisé":"Palexpo","Nombre de conférences":3,"Latitude":46.2356,"Longitude":6.1188,"Répartition par modalité":"Présentiel: 3"},{"Lieu normalisé":"Place des Nations","Nombre de conférences":3,"Latitude":46.2259,"Longitude":6.1416,"Répartition par modalité":"Hybride: 1, Présentiel: 2"},{"Lieu normalisé":"Victoria Hall","Nombre de conférences":3,"Latitude":46.202,"Longitude":6.1434,"Répartition par modalité":"Présentiel: 3"},{"Lieu normalisé":"Global Health Campus","Nombre de conférences":2,"Latitude":46.2267,"Longitude":6.1496,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"IPU Headquarters","Nombre de conférences":2,"Latitude":46.2269,"Longitude":6.1412,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"Maison communale de Plainpalais","Nombre de conférences":2,"Latitude":46.1965,"Longitude":6.1459,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"Musée d'Art et d'Histoire","Nombre de conférences":2,"Latitude":46.1988,"Longitude":6.1518,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"Parc des Bastions","Nombre de conférences":2,"Latitude":46.1995,"Longitude":6.143,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"EPFL","Nombre de conférences":1,"Latitude":46.5191,"Longitude":6.5668,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Hôtel de Ville de Lausanne","Nombre de conférences":1,"Latitude":46.5204,"Longitude":6.6323,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Davos-Klosters","Nombre de conférences":1,"Latitude":46.8027,"Longitude":9.836,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Genolier Innovation Hub","Nombre de conférences":1,"Latitude":46.3803,"Longitude":6.2186,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Nyon","Nombre de conférences":1,"Latitude":46.3832,"Longitude":6.2348,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Domaine de Collex","Nombre de conférences":1,"Latitude":46.2722,"Longitude":6.1073,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Complexe MLK — Annemasse","Nombre de conférences":1,"Latitude":46.1958,"Longitude":6.2362,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Palexpo (aéroport)","Nombre de conférences":3,"Latitude":46.2356,"Longitude":6.1188,"Répartition par modalité":"Présentiel: 3"},{"Lieu normalisé":"IATA Office","Nombre de conférences":1,"Latitude":46.2318,"Longitude":6.1085,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Hôtel Intercontinental","Nombre de conférences":1,"Latitude":46.229,"Longitude":6.1444,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"IFRC Headquarters","Nombre de conférences":2,"Latitude":46.2246,"Longitude":6.1507,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"Hotel President Wilson","Nombre de conférences":1,"Latitude":46.2161,"Longitude":6.1516,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Impact Hub Geneva","Nombre de conférences":1,"Latitude":46.2039,"Longitude":6.1488,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Uni Mail (campus)","Nombre de conférences":5,"Latitude":46.1936,"Longitude":6.138,"Répartition par modalité":"Hybride: 1, Présentiel: 4"},{"Lieu normalisé":"UNHCR Headquarters","Nombre de conférences":2,"Latitude":46.227,"Longitude":6.1409,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"SDG Solution Space","Nombre de conférences":2,"Latitude":46.2267,"Longitude":6.1496,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"Salle Eckenstein","Nombre de conférences":1,"Latitude":46.2188,"Longitude":6.1491,"Répartition par modalité":"Hybride: 1"},{"Lieu normalisé":"Musée de la Réforme","Nombre de conférences":1,"Latitude":46.201,"Longitude":6.149,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Halles de l'Île","Nombre de conférences":2,"Latitude":46.2065,"Longitude":6.1438,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"Victoria Hall","Nombre de conférences":3,"Latitude":46.202,"Longitude":6.1434,"Répartition par modalité":"Présentiel: 3"},{"Lieu normalisé":"Cinémas du Grütli","Nombre de conférences":1,"Latitude":46.2023,"Longitude":6.1439,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Société de Lecture","Nombre de conférences":1,"Latitude":46.2023,"Longitude":6.1492,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Café du FIFDH","Nombre de conférences":1,"Latitude":46.1966,"Longitude":6.1454,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Bateau Genève","Nombre de conférences":1,"Latitude":46.2105,"Longitude":6.155,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Outside MSF (Rte de Ferney 140)","Nombre de conférences":1,"Latitude":46.2338,"Longitude":6.151,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Conservatoire de Musique","Nombre de conférences":1,"Latitude":46.2011,"Longitude":6.1501,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Les Salons, Genève","Nombre de conférences":2,"Latitude":46.2156,"Longitude":6.1467,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"Botanical Garden (Amarante)","Nombre de conférences":1,"Latitude":46.2276,"Longitude":6.1474,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Quai Gustave-Ador","Nombre de conférences":1,"Latitude":46.2108,"Longitude":6.1548,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Quai Wilson","Nombre de conférences":1,"Latitude":46.216,"Longitude":6.1515,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Hotel Royal","Nombre de conférences":2,"Latitude":46.2189,"Longitude":6.1478,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"Terrasse de la Paix","Nombre de conférences":1,"Latitude":46.2246,"Longitude":6.1407,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Restaurant Vieux Bois","Nombre de conférences":6,"Latitude":46.1968,"Longitude":6.1544,"Répartition par modalité":"Présentiel: 6"},{"Lieu normalisé":"Rue de Varembé 1 (ISHR)","Nombre de conférences":2,"Latitude":46.2216,"Longitude":6.1388,"Répartition par modalité":"Présentiel: 2"},{"Lieu normalisé":"Parc Rigot","Nombre de conférences":1,"Latitude":46.2247,"Longitude":6.139,"Répartition par modalité":"Présentiel: 1"},{"Lieu normalisé":"Château de Penthes","Nombre de conférences":1,"Latitude":46.2313,"Longitude":6.1367,"Répartition par modalité":"Présentiel: 1"}];
+
+// Deduplicate by name, keeping highest conference count
+const deduped = Object.values(
+  lieux.reduce((acc, l) => {
+    const k = l['Lieu normalisé'];
+    if (!acc[k] || acc[k]['Nombre de conférences'] < l['Nombre de conférences']) acc[k] = l;
+    return acc;
+  }, {})
+);
+
+const map = L.map('map', {
+  center: [46.222, 6.135],
+  zoom: 14,
+  zoomControl: true,
+  attributionControl: true
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/">CARTO</a>',
+  maxZoom: 19
+}).addTo(map);
+
+function getRadius(n) {
+  if (n >= 200) return 32;
+  if (n >= 100) return 24;
+  if (n >= 50)  return 18;
+  if (n >= 20)  return 13;
+  if (n >= 10)  return 10;
+  if (n >= 5)   return 7;
+  return 5;
+}
+function getColor(n) {
+  if (n >= 100) return { fill: 'rgba(24,95,165,0.75)', stroke: 'rgba(24,95,165,1)' };
+  if (n >= 30)  return { fill: 'rgba(55,138,221,0.65)', stroke: 'rgba(55,138,221,0.95)' };
+  if (n >= 10)  return { fill: 'rgba(133,183,235,0.7)', stroke: 'rgba(55,138,221,0.8)' };
+  return { fill: 'rgba(181,212,244,0.75)', stroke: 'rgba(55,138,221,0.6)' };
+}
+
+function parseModalite(m) {
+  if (!m) return '';
+  return m.split(',').map(s => s.trim()).map(s => `<span>${s}</span>`).join('');
+}
+
+let markers = [];
+
+deduped.forEach(l => {
+  const n = l['Nombre de conférences'];
+  const lat = l['Latitude'];
+  const lng = l['Longitude'];
+  const nom = l['Lieu normalisé'];
+  const modalite = l['Répartition par modalité'] || '';
+  const r = getRadius(n);
+  const { fill, stroke } = getColor(n);
+
+  const circle = L.circleMarker([lat, lng], {
+    radius: r,
+    fillColor: fill,
+    fillOpacity: 1,
+    color: stroke,
+    weight: 1.5
+  }).addTo(map);
+
+  circle._conferenceCount = n;
+
+  circle.bindPopup(`
+    <div class="popup-name">${nom}</div>
+    <div class="popup-count">${n}</div>
+    <div class="popup-count-lbl">conférence${n > 1 ? 's' : ''} en 2025</div>
+    <div class="popup-modalite">${parseModalite(modalite)}</div>
+  `, { maxWidth: 220 });
+
+  markers.push(circle);
+});
+
+// Filter buttons
+let currentMin = 0;
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    this.classList.add('active');
+    currentMin = parseInt(this.dataset.min);
+    markers.forEach(m => {
+      if (m._conferenceCount >= currentMin) {
+        if (!map.hasLayer(m)) map.addLayer(m);
+      } else {
+        if (map.hasLayer(m)) map.removeLayer(m);
+      }
+    });
+  });
+});
+</script>
+</body>
+</html>
